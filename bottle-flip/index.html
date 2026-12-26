@@ -46,6 +46,12 @@ input:focus-visible,a:focus-visible{outline:3px solid #2f8fff;outline-offset:2px
 #board ol{max-height:46vh;max-height:46dvh;overflow:auto}
 #board [aria-pressed=true]{background:var(--ink);color:#fff}
 #timer{font:400 34px/44px "Lilita One",Impact,sans-serif;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+#voice{display:flex;gap:10px;pointer-events:auto}
+#voice button{display:flex;align-items:center;justify-content:center;gap:6px;background:#d3f3e0;color:var(--ink)}
+#voice button[aria-pressed=false]{background:#f7cfcb}#voice button[aria-pressed=true] .cut{display:none}
+#voice svg{width:22px;height:22px;flex:none}
+header #voice button{width:44px;height:44px;border-radius:50%;padding:0}header #voice b{display:none}
+#vS{margin:10px 0 0!important;font-size:15px}
 #live{position:fixed;left:12px;top:70px;margin:0;padding:0;list-style:none;width:128px;pointer-events:none;font-size:14px}
 #live li{display:flex;justify-content:space-between;gap:6px;background:rgba(255,255,255,.88);padding:2px 9px;margin-bottom:3px;border-radius:9px}
 #live li.me{background:var(--sun)}#live span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -54,7 +60,9 @@ input:focus-visible,a:focus-visible{outline:3px solid #2f8fff;outline-offset:2px
 </style></head><body>
 <canvas id="c" aria-label="Bottle flip game. Hold the space bar or press the screen, then release to flip."></canvas>
 <header><div><div id="lives" aria-label="Bottles left"></div><div id="timer" role="timer" hidden></div></div><div id="score" aria-live="polite">0</div>
-<div class="right"><button id="mute" aria-pressed="false">Sound on</button><span id="best"></span></div></header>
+<div class="right"><button id="mute" aria-pressed="false">Sound on</button><span id="best"></span><div id="voice" hidden>
+<button id="bMic" aria-pressed="true" aria-label="Microphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="cut" d="M4 3l16 18"/></svg><b>Mic on</b></button>
+<button id="bSpk" aria-pressed="true" aria-label="Friends' voices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path d="M15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/><path class="cut" d="M4 3l16 18"/></svg><b>Speaker on</b></button></div></div></header>
 <div id="pop"></div>
 <ol id="live" hidden></ol>
 <main id="card">
@@ -64,7 +72,7 @@ input:focus-visible,a:focus-visible{outline:3px solid #2f8fff;outline-offset:2px
 <section id="over" hidden><h2 id="oT"></h2><p id="oM"></p><p id="oR" role="status"></p><button id="bAgain" class="go">Play again</button><div class="row"><button id="bBoard2">Leaderboard</button><button id="bMenu">Menu</button></div></section>
 <section id="board" hidden><h2>Leaderboard</h2><div class="row"><button id="tDay" aria-pressed="true">Today</button><button id="tAll" aria-pressed="false">All time</button></div><p id="bM" role="status" style="margin:14px 0 0"></p><ol id="bL"></ol><button id="bBack" class="plain">Back</button></section>
 <section id="room" hidden><h2 id="rT"></h2><p id="rM" role="status"></p><ol id="rL"></ol>
-<button id="bStart" class="go">Start race</button><div class="row"><a id="wa" class="btn wa" target="_blank" rel="noopener">WhatsApp invite</a><button id="bCopy">Copy link</button></div><button id="bLeave" class="plain">Leave room</button></section>
+<button id="bStart" class="go">Start race</button><div class="row"><a id="wa" class="btn wa" target="_blank" rel="noopener">WhatsApp invite</a><button id="bCopy">Copy link</button></div><button id="bVoice">Join voice chat</button><div id="vSlot"></div><p id="vS" role="status" hidden></p><button id="bLeave" class="plain">Leave room</button></section>
 <p id="err" role="alert" hidden></p></main>
 <script>
 {
@@ -216,6 +224,7 @@ async function api(fn,args={}){let r,j;
  return j}
 function show(id){for(const x of['menu','over','board','room'])$(x).hidden=x!=id;$('card').hidden=!id;err('');
  $('lives').hidden=!!race;$('timer').hidden=$('live').hidden=!race||!!id;
+ if(id=='room')$('vSlot').append($('voice'));else document.querySelector('.right').append($('voice'));
  if(id=='menu'){$('bRace').textContent=invite?'Join race '+invite:'Race friends';$('bRace').className=invite?'go':'';$('bSolo').className=invite?'':'go';$('bSolo')[invite?'before':'after']($('bRace'))}}
 function err(t){$('err').textContent=t;$('err').hidden=!t}
 function item(ol,cells,cls){const li=document.createElement('li');li.className=cls;for(const c of cells){const e=document.createElement('span');e.textContent=c;li.append(e)}ol.append(li)}
@@ -249,7 +258,7 @@ function enter(st){invite=st.code;url();mine={round:0,score:0,at:0};room=st;off=
 async function tick(){clearTimeout(poll);if(!room)return;const c=room.code,t=Date.now();
  try{const st=await api('bf_tick',{c,r:mine.round,sc:mine.score,la:mine.at});if(!room||room.code!=c)return;off=st.now-(t+Date.now())/2;if($('err').dataset.net){err('');$('err').dataset.net=''}take(st)}
  catch(e){if(!room||room.code!=c)return;
-  if(e.user){room=race=null;invite='';url();mode='menu';show('menu');err(e.message);return}
+  if(e.user){voiceOff();room=race=null;invite='';url();mode='menu';show('menu');err(e.message);return}
   $('err').dataset.net=1;err('Connection is weak. Trying again…')}
  clearTimeout(poll);poll=setTimeout(tick,1000)}
 function take(st){if(room&&st.round<room.round)return;room=st;const n=Date.now()+off;
@@ -264,10 +273,50 @@ function paint(){if(!room)return;const st=room,ps=st.players,n=Date.now()+off;
  const done=st.round&&n>=st.starts+LEN,late=n<st.starts+LEN+3500,rs=ps.filter(p=>p.raced).sort((a,b)=>b.score-a.score),here=ps.filter(p=>p.here).length,h=ps.find(p=>p.host);
  $('rT').textContent=!st.round?'Room '+st.code:!done||late?'Counting scores':!rs.length?'Room '+st.code:rs[1]&&rs[1].score==rs[0].score?'It\u2019s a draw!':rs[0].me?'You win!':rs[0].name+' wins!';
  $('rM').textContent=st.can_start?here<2?'Send the invite, then start when a friend joins.':'Everyone gets the same furniture and 60 seconds.':`Waiting for ${h?h.name:'the host'} to start.`;
- $('rL').replaceChildren();let k=0;for(const p of ps)item($('rL'),[p.raced?++k:'',p.name+(p.me?' (you)':''),p.raced?p.score:p.here?'Ready':'Away'],(p.me?'me ':'')+(p.here?'':'away'));
+ $('rL').replaceChildren();let k=0;for(const p of ps)item($('rL'),[p.raced?++k:'',p.name+(p.me?' (you)':''),p.raced?p.score:!p.here?'Away':p.voice?'In voice':'Ready'],(p.me?'me ':'')+(p.here?'':'away'));
  $('bStart').hidden=!st.can_start;$('bStart').disabled=here<2||!!st.round&&n<st.starts+LEN+2500;$('bStart').textContent=st.round?'Rematch':'Start race'}
 tap('bStart',async()=>{const st=await api('bf_start_race',{c:room.code});if(room)take(st)});
-tap('bLeave',async()=>{const c=room.code;room=null;clearTimeout(poll);invite='';url();show('menu');api('bf_leave',{c}).catch(()=>{})});
+tap('bLeave',async()=>{const c=room.code;voiceOff();room=null;clearTimeout(poll);invite='';url();show('menu');api('bf_leave',{c}).catch(()=>{})});
+
+// ---------- voice chat: sound goes straight between phones, the server only introduces them ----------
+const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],links=new Map();
+let sid=null,seen=0,out=[],mic=null,spk=true,vt=0,micNote='';
+const live=()=>mic&&mic.readyState=='live';
+async function micGet(){try{const m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(!sid){m.getTracks().forEach(t=>t.stop());return}
+  mic=m.getAudioTracks()[0];mic.onended=vpaint;micNote='';for(const l of links.values())if(l.tx)l.tx.sender.replaceTrack(mic).catch(()=>{})}
+ catch(e){micNote=e.name=='NotAllowedError'?'Your mic is blocked, so you can only listen. Allow the microphone for this site in your browser settings, then tap Mic.':'No microphone found, so you can only listen.'}}
+function drop(k){const l=links.get(k);if(!l)return;links.delete(k);l.pc.onconnectionstatechange=null;l.pc.close();l.el.srcObject=null;l.el.remove()}
+function link(x,tries){drop(x.k);const pc=new RTCPeerConnection({iceServers:ICE}),el=document.createElement('audio');el.autoplay=true;el.setAttribute('playsinline','');el.muted=!spk;document.body.append(el);
+ const l={pc,el,sid:x.sid,name:x.name,tries,t:Date.now(),tx:null,up:false};links.set(x.k,l);
+ pc.ontrack=e=>{el.srcObject=new MediaStream([e.track]);el.play().catch(()=>{})};
+ pc.onconnectionstatechange=()=>{l.up=pc.connectionState=='connected';if(l.up)l.tries=0;else l.t=Date.now();vpaint()};return l}
+const gathered=pc=>pc.iceGatheringState=='complete'?0:new Promise(f=>{const t=setTimeout(f,2500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState=='complete'){clearTimeout(t);f()}})});
+async function offer(x,tries){const l=link(x,tries),my=sid;try{l.tx=l.pc.addTransceiver('audio',{direction:'sendrecv'});if(live())await l.tx.sender.replaceTrack(mic);
+  await l.pc.setLocalDescription(await l.pc.createOffer());await gathered(l.pc);if(sid==my&&links.get(x.k)==l)out.push({to:x.k,body:{t:'offer',sid:my,to:x.sid,sdp:l.pc.localDescription.sdp}})}catch(e){}}
+async function answer(x,b){const l=link(x,0),my=sid;try{await l.pc.setRemoteDescription({type:'offer',sdp:b.sdp});l.tx=l.pc.getTransceivers()[0];l.tx.direction='sendrecv';if(live())await l.tx.sender.replaceTrack(mic);
+  await l.pc.setLocalDescription(await l.pc.createAnswer());await gathered(l.pc);if(sid==my&&links.get(x.k)==l)out.push({to:x.k,body:{t:'answer',sid:my,to:x.sid,sdp:l.pc.localDescription.sdp}})}catch(e){}}
+async function vtick(){clearTimeout(vt);if(!sid||!room)return;const my=sid,send=out.splice(0,8);
+ try{const v=await api('bf_voice',{c:room.code,sid:my,seen,send});if(sid!=my)return;
+  for(const m of v.in){seen=Math.max(seen,m.id);const b=m.body||{};if(b.to!=my)continue;
+   if(b.t=='offer'){const q=v.peers.find(q=>q.k==m.from);answer({k:m.from,sid:b.sid,name:q?q.name:'your friend'},b)}
+   else if(b.t=='answer'){const l=links.get(m.from);if(l&&l.sid==b.sid&&l.pc.signalingState=='have-local-offer')l.pc.setRemoteDescription({type:'answer',sdp:b.sdp}).catch(()=>{})}}
+  for(const x of v.peers){const l=links.get(x.k);if(v.me<x.k){if(!l||l.sid!=x.sid)offer(x,0);else if(!l.up&&Date.now()-l.t>12000)offer(x,l.tries+1)}
+   else if(l&&l.sid!=x.sid&&!l.up)drop(x.k);else if(l&&!l.up&&Date.now()-l.t>12000){l.t=Date.now();l.tries++}}
+  for(const[k,l]of links)if(!l.up&&!v.peers.some(x=>x.k==k)&&Date.now()-l.t>4000)drop(k)}
+ catch(e){if(sid!=my)return;if(!e.user)out.unshift(...send)}
+ vpaint();clearTimeout(vt);vt=setTimeout(vtick,out.length||[...links.values()].some(l=>!l.up)?700:2000)}
+function vpaint(){const on=!!sid;$('voice').hidden=!on;$('bVoice').textContent=on?'Leave voice chat':'Join voice chat';$('vS').hidden=!on;if(!on)return;
+ const m=!!live()&&mic.enabled;$('bMic').setAttribute('aria-pressed',m);$('bMic').lastChild.textContent=m?'Mic on':'Mic off';$('bSpk').setAttribute('aria-pressed',spk);$('bSpk').lastChild.textContent=spk?'Speaker on':'Speaker off';
+ const n=f=>[...links.values()].filter(f).map(l=>l.name).join(', '),a=n(l=>l.up),b=n(l=>!l.up&&l.tries<2),c=n(l=>!l.up&&l.tries>1);
+ $('vS').textContent=[micNote,a&&'Talking with '+a+'.',b&&'Connecting to '+b+'…',c&&'Can\u2019t reach '+c+'. Try Wi-Fi instead of mobile data.',!links.size&&'Waiting for a friend to join voice.'].filter(Boolean).join(' ')}
+function voiceOff(){if(!sid)return;const c=room&&room.code;sid=null;clearTimeout(vt);for(const k of[...links.keys()])drop(k);if(mic)mic.stop();mic=null;out=[];micNote='';vpaint();
+ if(c)api('bf_voice',{c,sid:null,seen,send:[]}).catch(()=>{})}
+tap('bVoice',async()=>{if(sid)return voiceOff();if(!window.RTCPeerConnection||!navigator.mediaDevices)throw Error('This browser can\u2019t do voice chat. Open the link in Chrome or Safari.');
+ sid=uid();out=[];await micGet();vpaint();vtick()});
+tap('bMic',async()=>{if(live())mic.enabled=!mic.enabled;else await micGet();vpaint()});
+tap('bSpk',async()=>{spk=!spk;for(const l of links.values()){l.el.muted=!spk;if(spk)l.el.play().catch(()=>{})}vpaint()});
+addEventListener('pagehide',()=>{if(sid)voiceOff()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room)tick()});
 
 $('nick').value=me.name;place();hud();show('menu');requestAnimationFrame(loop);
