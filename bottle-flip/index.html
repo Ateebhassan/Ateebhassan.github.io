@@ -105,8 +105,9 @@ async function over(){mode='menu';const sc=score,la=at,r=run;
  for(let i=0;i<3;i++)try{const d=await api('bf_finish_run',{r:id,sc,la});return say(`Your best is ${d.best}, number ${d.rank} of all time.`)}catch(e){if(e.user)break;await new Promise(f=>setTimeout(f,1500))}
  say('This score couldn\u2019t be saved to the leaderboard.')}
 
+const mark=now=>{const k=Math.max(0,(now-t0)/sweep())%2;return k<1?k:2-k};
 function down(){if(mode=='idle'){mode='charge';t0=performance.now();p=0}}
-function up(){if(mode!='charge')return;
+function up(){if(mode!='charge')return;p=mark(performance.now());
  const n0=turns(p),n=Math.min(3,Math.max(1,Math.round(n0))),e=n0-n,ok=Math.abs(e)<=tol(n),x=Math.abs(e)/tol(n);
  const lean=ok?e/tol(n)*.3:Math.sign(e)*(.5+Math.min(1,Math.abs(e)*2)*2.3);
  const a=top_(at),b=top_(at+1);
@@ -125,8 +126,8 @@ function land(now){
 
 function step(now,dt){
  if(race)clock();
- if(mode=='charge'){const s=sweep(),k=((now-t0)/s)%2;p=k<1?k:2-k}
- else if(mode=='fly'){const u=Math.min(1,(now-fl.t)/fl.T);bx=fl.x0+(fl.x1-fl.x0)*u;by=fl.y0+(fl.y1-fl.y0)*u+4*fl.A*u*(1-u);rot=fl.end*u;if(u>=1)land(now)}
+ if(mode=='charge')p=mark(now)
+ else if(mode=='fly'){const u=Math.max(0,Math.min(1,(now-fl.t)/fl.T));bx=fl.x0+(fl.x1-fl.x0)*u;by=fl.y0+(fl.y1-fl.y0)*u+4*fl.A*u*(1-u);rot=fl.end*u;if(u>=1)land(now)}
  else if(mode=='settle'){const s=(now-fl.t)/1000;rot=fl.lean*Math.exp(-s*6)*Math.cos(s*17);by=top_(at)+stand(rot);if(s>.55){place();mode='idle'}}
  else if(mode=='fall'){const s=Math.min(1,(now-fl.t)/420),q=Math.sign(fl.lean)*Math.PI/2,b=1-Math.abs(Math.cos(s*Math.PI*1.5))*(1-s);
   rot=fl.lean+(q-fl.lean)*b;by=top_(at+1)+stand(rot);bx=fl.x1+Math.sign(fl.lean)*14*s;
@@ -189,7 +190,7 @@ function draw(){const d=cv.d,s=S*d,sx=shake*Math.sin(performance.now()/18)*7;g.s
  for(const q of bits){g.save();g.translate(q.x,-q.y);g.rotate(q.r);g.globalAlpha=Math.min(1,q.l*2);g.fillStyle=q.c;g.fillRect(-4,-3,8,6);g.restore()}
  meter()}
 
-function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;step(now,dt);draw();requestAnimationFrame(loop)}
+function loop(){const now=performance.now();const dt=Math.min(.05,(now-last)/1000||0);last=now;step(now,dt);draw();requestAnimationFrame(loop)}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();down()});
 addEventListener('pointerup',up);
 addEventListener('pointercancel',()=>{if(mode=='charge')mode='idle'});
